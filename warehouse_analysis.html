@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Warehouse Data Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #f8f9fa; color: #333; }
+  header { padding: 20px; background: linear-gradient(to right, #2C3E50, #3498DB); color: white; text-align: center; }
+  main { padding: 30px; max-width: 1200px; margin: auto; }
+
+  .card {
+    background: white;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  }
+
+  h2.editable {
+    text-align: center;
+    font-size: 22px;
+    margin-bottom: 15px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+
+  th, td {
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: center;
+  }
+
+  th {
+    background-color: #f2f2f2;
+  }
+
+  button {
+    margin: 10px 0;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: #3498DB;
+    color: white;
+    font-size: 16px;
+  }
+
+  button:hover {
+    background: #2980B9;
+  }
+
+  .manual-entry {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+  }
+
+  .manual-entry input, .manual-entry select {
+    padding: 8px;
+    font-size: 16px;
+    flex: 1;
+    min-width: 120px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+  }
+
+  #colorPickersOccupied, #colorPickersAvailable {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 10px;
+  }
+
+  .color-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #f4f7ff;
+    padding: 8px 12px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgb(52 152 219 / 0.15);
+  }
+
+  .color-label {
+    font-weight: bold;
+    min-width: 130px;
+    color: #2c3e50;
+  }
+
+  .color-input {
+    width: 40px;
+    height: 30px;
+    border: none;
+    cursor: pointer;
+    border-radius: 5px;
+    box-shadow: 0 0 5px rgb(52 152 219 / 0.3);
+    transition: box-shadow 0.3s ease;
+  }
+
+  .color-input:hover {
+    box-shadow: 0 0 10px rgb(52 152 219 / 0.6);
+  }
+
+  .hide-button {
+    position: absolute;
+    right: 15px;
+    top: 0;
+    cursor: pointer;
+    background: #3498DB;
+    border: none;
+    padding: 6px 12px;
+    color: white;
+    border-radius: 5px;
+    font-size: 14px;
+    line-height: 1.2;
+    user-select: none;
+  }
+
+  .orientation-group {
+    text-align: center;
+    margin-bottom: 15px;
+  }
+
+  .orientation-group label {
+    margin: 0 10px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  canvas {
+    background: white;
+    border-radius: 10px;
+    padding: 15px;
+    max-width: 600px;
+    max-height: 600px;
+    width: 100%;
+    height: 400px;
+    margin: auto;
+    display: block;
+  }
+
+  @media (max-width: 650px) {
+    canvas {
+      height: 300px;
+    }
+  }
+
+  /* Filter area styling */
+  #filterArea {
+    margin: 25px 0 40px 0;
+    text-align: center;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+
+  #filterLabel {
+    font-weight: 700;
+    font-size: 18px;
+    margin-right: 15px;
+    color: #2c3e50;
+    user-select: none;
+  }
+
+  #filterSelect {
+    padding: 12px 20px;
+    font-size: 17px;
+    border-radius: 12px;
+    border: 2.5px solid #3498DB;
+    box-shadow: 0 4px 12px rgb(52 152 219 / 0.3);
+    width: 250px;
+    cursor: pointer;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    background: linear-gradient(145deg, #f0f5ff, #dbe9ff);
+    color: #1a237e;
+    font-weight: 600;
+  }
+
+  #filterSelect:hover {
+    border-color: #1a237e;
+    box-shadow: 0 6px 18px rgb(26 35 126 / 0.5);
+  }
+
+  #filterSelect:focus {
+    outline: none;
+    border-color: #0d47a1;
+    box-shadow: 0 0 15px #0d47a1;
+  }
+
+  /* Data Input card styling */
+  #dataInputSection {
+    background: linear-gradient(145deg, #f0f5ff, #dbe9ff);
+    border-radius: 15px;
+    box-shadow: 0 6px 20px rgb(52 152 219 / 0.25);
+    padding: 25px 30px;
+  }
+
+  #dataInputSection h2 {
+    color: #1a237e;
+  }
+
+  #dataInputSectionContent input[type="file"] {
+    border: 2px solid #3498DB;
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #1a237e;
+    transition: border-color 0.3s ease;
+  }
+
+  #dataInputSectionContent input[type="file"]:hover {
+    border-color: #0d47a1;
+  }
+
+  #dataInputSectionContent button {
+    background: #1a237e;
+    padding: 12px 25px;
+    font-weight: 700;
+    border-radius: 12px;
+    box-shadow: 0 3px 8px rgb(26 35 126 / 0.5);
+    transition: background 0.3s ease;
+  }
+
+  #dataInputSectionContent button:hover {
+    background: #0d47a1;
+  }
+
+
+/* Preserved original filter style */
+#filterContainer {
+    text-align: center;
+    margin: 15px 0;
+  }
+
+/* تحسين كرت الألوان */
+
+#colorPickersSection {
+  background: linear-gradient(145deg, #ffffff, #e6ecf5);
+  border-radius: 15px;
+  box-shadow: 0 6px 20px rgba(52, 152, 219, 0.25);
+  padding: 25px 30px;
+  transition: all 0.3s ease-in-out;
+}
+
+#colorPickersSection h2 {
+  color: #1a237e;
+  font-size: 22px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+#colorPickersContent h3 {
+  color: #34495e;
+  text-align: center;
+  margin: 20px 0 10px;
+  font-size: 18px;
+}
+
+.color-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f0f8ff;
+  padding: 10px 15px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(52, 152, 219, 0.15);
+  margin: 5px;
+}
+
+.color-label {
+  font-weight: 600;
+  min-width: 150px;
+  color: #2c3e50;
+}
+
+.color-input {
+  width: 45px;
+  height: 35px;
+  border: none;
+  cursor: pointer;
+  border-radius: 6px;
+  box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+  transition: box-shadow 0.3s ease;
+}
+
+.color-input:hover {
+  box-shadow: 0 0 10px rgba(52, 152, 219, 0.6);
+}
+.chartjs-render-monitor {
+  transition: all 0.4s ease-in-out;
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Warehouse Data Analysis</h1>
+</header>
+<main>
+<!-- Data Input Section -->
+<div class="card" id="dataInputSection">
+<h2 class="editable" onclick="editTitle(this)">Data Input
+      <button class="hide-button" onclick="toggleSection(event, 'dataInputSectionContent')">Hide</button>
+</h2>
+<div id="dataInputSectionContent">
+<input accept=".xlsx" id="excelFile" type="file"/>
+<button onclick="resetData()">Reset Data</button>
+<button onclick="downloadExcel()">Download Excel</button>
+<button onclick="downloadPDF()">Download PDF</button>
+<div class="manual-entry">
+<input autocomplete="off" id="manualName" list="warehouseNamesList" placeholder="Warehouse Name" type="text"/>
+<datalist id="warehouseNamesList">
+<option value="21k"></option>
+<option value="Openyard"></option>
+<option value="M45"></option>
+<option value="Shed Warehouse"></option>
+<option value="M44"></option>
+<option value="AL Markaz (ADASI &amp; SAMSUNG)"></option>
+<option value="AL Markaz_(PSN)"></option>
+</datalist>
+<input id="manualCapacity" placeholder="Capacity" type="number"/>
+<input id="manualOccupied" placeholder="Occupied" type="number">
+<select id="unitSelect" onchange="updateUnitLabels(this.value)">
+<option selected="" value="SQM">SQM</option>
+<option value="CBM">CBM</option>
+</select>
+<button onclick="addManual()">Add</button>
+</input></div>
+</div>
+</div>
+<!-- Data Table Section -->
+<div class="card" id="tableSection">
+<h2 class="editable" onclick="editTitle(this)">Warehouse Data Table
+      <button class="hide-button" onclick="toggleSection(event, 'tableSectionContent')">Hide</button>
+</h2>
+<div id="tableSectionContent">
+<table id="dataTable" spellcheck="false">
+<thead>
+<tr>
+<th>Warehouse Name</th>
+<th id="capacityHeader">Capacity (SQM)</th>
+<th id="occupiedHeader">Occupied (SQM)</th>
+<th id="availableHeader">Available (SQM)</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
+<!-- فلتر حسب المخزن -->
+<div id="filterContainer"></div>
+<!-- Pie Chart Occupied -->
+<div class="card" id="pieChartSection">
+<h2 class="editable" onclick="editTitle(this)">Occupied Warehouses Pie Chart
+      <button class="hide-button" onclick="toggleSection(event, 'pieChartContent')">Hide</button>
+</h2>
+<div id="pieChartContent">
+<canvas id="pieCanvas"></canvas>
+</div>
+</div>
+<!-- Pie Chart Available -->
+<div class="card" id="availableChartSection">
+<h2 class="editable" onclick="editTitle(this)">Available Warehouses Pie Chart
+      <button class="hide-button" onclick="toggleSection(event, 'availableChartContent')">Hide</button>
+</h2>
+<div id="availableChartContent">
+<canvas id="availableCanvas"></canvas>
+</div>
+</div>
+<!-- Bar Chart Section -->
+<div class="card" id="barChartSection">
+<h2 class="editable" onclick="editTitle(this)">Bar Chart (Occupied &amp; Available)
+      <button class="hide-button" onclick="toggleSection(event, 'barChartContent')">Hide</button>
+</h2>
+<div id="barChartContent">
+<div class="orientation-group">
+<label><input checked="" name="barOrientation" onchange="updateCharts()" type="radio" value="x"/> Vertical</label>
+<label><input name="barOrientation" onchange="updateCharts()" type="radio" value="y"/> Horizontal</label>
+</div>
+<canvas id="barCanvas"></canvas>
+</div>
+</div>
+<!-- Stacked Chart Section -->
+<div class="card" id="stackedChartSection">
+<h2 class="editable" onclick="editTitle(this)">Stacked Bar Chart (Occupied &amp; Available)
+      <button class="hide-button" onclick="toggleSection(event, 'stackedChartContent')">Hide</button>
+</h2>
+<div id="stackedChartContent">
+<div class="orientation-group">
+<label><input checked="" name="stackedOrientation" onchange="updateCharts()" type="radio" value="y"/> Horizontal Stacked</label>
+<label><input name="stackedOrientation" onchange="updateCharts()" type="radio" value="x"/> Vertical Stacked</label>
+</div>
+<canvas id="stackedCanvas"></canvas>
+</div>
+</div>
+<!-- Color Pickers Section -->
+<section class="card" id="colorPickersSection">
+<h2 class="editable" onclick="editTitle(this)">Change Colors
+      <button class="hide-button" onclick="toggleSection(event, 'colorPickersContent')">Hide</button>
+</h2>
+<div id="colorPickersContent">
+<h3>Occupied Colors</h3>
+<div id="colorPickersOccupied"></div>
+<h3>Available Colors</h3>
+<div id="colorPickersAvailable"></div>
+</div>
+</section>
+<!-- Summary Section -->
+<div class="card" id="summarySection">
+<h2 class="editable" onclick="editTitle(this)">Summary
+      <button class="hide-button" onclick="toggleSection(event, 'summaryContent')">Hide</button>
+</h2>
+<div id="summaryContent">
+<table id="summaryTable" style="width:100%; font-size:16px;">
+<tr><th style="text-align:left; padding-left:10px;">Total Capacity</th><td id="totalCapacity">0</td></tr>
+<tr><th style="text-align:left; padding-left:10px;">Total Occupied</th><td id="totalOccupied">0</td></tr>
+<tr><th style="text-align:left; padding-left:10px;">Total Available</th><td id="totalAvailable">0</td></tr>
+<tr><th style="text-align:left; padding-left:10px;">Usage %</th><td id="usagePercent">0%</td></tr>
+</table>
+</div>
+</div>
+</main>
+<script>
+  // المساحات الثابتة لكل مخزن
+  const fixedCapacities = {
+    "21k": 21000,
+    "Openyard": 360000,
+    "M45": 3000,
+    "Shed Warehouse": 2400,
+    "M44": 7920,
+    "AL Markaz (ADASI & SAMSUNG)": 5780,
+    "AL Markaz_(PSN)": 6000
+  };
+
+  let warehouses = [];
+  let colorsOccupied = [];
+  let colorsAvailable = [];
+
+  let pieChart, availableChart, barChart, stackedChart;
+
+  const pieCanvas = document.getElementById('pieCanvas');
+  const availableCanvas = document.getElementById('availableCanvas');
+  const barCanvas = document.getElementById('barCanvas');
+  const stackedCanvas = document.getElementById('stackedCanvas');
+
+  // Editable Titles
+  function editTitle(el) {
+    const currentText = el.innerText.replace(/Hide|Show/g, '').trim();
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = currentText;
+    input.style.textAlign = 'center';
+    input.style.fontSize = '22px';
+    input.style.width = '90%';
+    input.onblur = function() {
+      el.innerText = input.value || currentText;
+      const btn = document.createElement('button');
+      btn.className = 'hide-button';
+      btn.innerText = el.parentNode.querySelector('.hide-button')?.innerText || 'Hide';
+      btn.onclick = (event) => {
+        const contentId = el.parentNode.id + 'Content';
+        toggleSection(event, contentId);
+      };
+      el.appendChild(btn);
+      el.style.display = 'block';
+      input.remove();
+    };
+    el.style.display = 'none';
+    el.parentNode.insertBefore(input, el);
+    input.focus();
+  }
+
+  // Toggle Section Visibility
+  function toggleSection(event, contentId) {
+    event.stopPropagation();
+    const content = document.getElementById(contentId);
+    if (!content) return;
+    const btn = event.target;
+    if (content.style.display === 'none' || content.style.display === '') {
+      content.style.display = 'block';
+      btn.innerText = 'Hide';
+    } else {
+      content.style.display = 'none';
+      btn.innerText = 'Show';
+    }
+  }
+
+  // Update unit labels (SQM or CBM)
+  function updateUnitLabels(unit) {
+    document.getElementById('capacityHeader').innerText = `Capacity (${unit})`;
+    document.getElementById('occupiedHeader').innerText = `Occupied (${unit})`;
+    document.getElementById('availableHeader').innerText = `Available (${unit})`;
+  }
+
+  // Excel upload handler
+  document.getElementById('excelFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if(!file) return;
+    if(!file.name.endsWith('.xlsx')) {
+      alert('Please upload a valid Excel (.xlsx) file');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      try {
+        const data = new Uint8Array(event.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet);
+        warehouses = json.map(row => {
+          let name = row['Warehouse Name'] || 'N/A';
+          // عالج الاسم من التباعد
+          name = name.trim();
+          // تعيين السعة الثابتة إذا موجودة
+          let capacity = fixedCapacities[name] !== undefined ? fixedCapacities[name] : parseFloat(row['Capacity (SQM)'] || 0);
+          return {
+            name,
+            capacity,
+            occupied: parseFloat(row['Occupied (SQM)'] || 0)
+          };
+        });
+        updateAfterChange();
+      } catch {
+        alert('Error reading Excel file. Please check the file format.');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  // عند إدخال الاسم اليدوي - تعبئة السعة تلقائياً
+  document.getElementById('manualName').addEventListener('input', function() {
+    const name = this.value.trim();
+    const capacityInput = document.getElementById('manualCapacity');
+    if (fixedCapacities.hasOwnProperty(name)) {
+      capacityInput.value = fixedCapacities[name];
+    } else {
+      capacityInput.value = '';
+    }
+  });
+
+  // Add manual entry
+  function addManual() {
+    const name = document.getElementById('manualName').value.trim();
+    let capacity = parseFloat(document.getElementById('manualCapacity').value);
+    const occupied = parseFloat(document.getElementById('manualOccupied').value);
+    if (!name || isNaN(occupied) || (isNaN(capacity) && !fixedCapacities.hasOwnProperty(name))) {
+      alert('Please enter valid data');
+      return;
+    }
+    if(fixedCapacities.hasOwnProperty(name)) capacity = fixedCapacities[name];
+    warehouses.push({ name, capacity, occupied });
+    document.getElementById('manualName').value = '';
+    document.getElementById('manualCapacity').value = '';
+    document.getElementById('manualOccupied').value = '';
+    updateAfterChange();
+  }
+
+  // Update Table (يدعم فلترة بيانات)
+  function updateTable(data = warehouses) {
+    const tbody = document.querySelector('#dataTable tbody');
+    tbody.innerHTML = '';
+    data.forEach((w, i) => {
+      const available = w.capacity - w.occupied;
+      const percentOccupied = w.capacity ? ((w.occupied / w.capacity) * 100).toFixed(1) + '%' : '0%';
+      const percentAvailable = w.capacity ? (((w.capacity - w.occupied) / w.capacity) * 100).toFixed(1) + '%' : '0%';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td contenteditable="true" onblur="editData(${i}, 'name', this.innerText)">${w.name}</td>
+        <td contenteditable="true" onblur="editData(${i}, 'capacity', this.innerText)">${w.capacity}</td>
+        <td contenteditable="true" onblur="editData(${i}, 'occupied', this.innerText)">${w.occupied} <br><small style="color:#555;">(${percentOccupied})</small></td>
+        <td>${available} <br><small style="color:#555;">(${percentAvailable})</small></td>
+        <td><button onclick="deleteRow(${i})">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+    renderColorPickers(data);
+  }
+
+  // Edit data cell
+  function editData(index, field, value) {
+    if (field === 'name') {
+      warehouses[index][field] = value.trim() || 'N/A';
+      if(fixedCapacities.hasOwnProperty(warehouses[index].name)) {
+        warehouses[index].capacity = fixedCapacities[warehouses[index].name];
+      }
+    } else {
+      let num = parseFloat(value);
+      warehouses[index][field] = isNaN(num) ? 0 : num;
+      if(field === 'capacity' && fixedCapacities.hasOwnProperty(warehouses[index].name)) {
+        warehouses[index].capacity = fixedCapacities[warehouses[index].name];
+      }
+    }
+    updateAfterChange();
+  }
+
+  // Delete row
+  function deleteRow(i) {
+    warehouses.splice(i, 1);
+    updateAfterChange();
+  }
+
+  // Reset all data
+  function resetData() {
+    if (!confirm('Are you sure you want to reset all data?')) return;
+    warehouses = [];
+    updateAfterChange();
+  }
+
+  // Assign random colors for occupied and available
+  function assignColors() {
+    colorsOccupied = [];
+    colorsAvailable = [];
+    warehouses.forEach(() => {
+      colorsOccupied.push(getRandomColor());
+      colorsAvailable.push(getRandomColor());
+    });
+  }
+  function getRandomColor() {
+    return `hsl(${Math.floor(Math.random() * 360)}, 70%, 55%)`;
+  }
+
+  // Render color pickers for manual color changes
+  function renderColorPickers(data = warehouses) {
+    const containerOccupied = document.getElementById('colorPickersOccupied');
+    const containerAvailable = document.getElementById('colorPickersAvailable');
+    containerOccupied.innerHTML = '';
+    containerAvailable.innerHTML = '';
+    data.forEach((w, i) => {
+      // Occupied
+      const divOcc = document.createElement('div');
+      divOcc.className = 'color-group';
+      divOcc.innerHTML = `<label class="color-label">${w.name}</label>
+        <input type="color" class="color-input" value="${colorsOccupied[i]}" onchange="updateOccupiedColor(${i}, this.value)">`;
+      containerOccupied.appendChild(divOcc);
+
+      // Available
+      const divAvl = document.createElement('div');
+      divAvl.className = 'color-group';
+      divAvl.innerHTML = `<label class="color-label">${w.name}</label>
+        <input type="color" class="color-input" value="${colorsAvailable[i]}" onchange="updateAvailableColor(${i}, this.value)">`;
+      containerAvailable.appendChild(divAvl);
+    });
+  }
+
+  // Update occupied color from picker
+  function updateOccupiedColor(index, color) {
+    colorsOccupied[index] = color;
+    updateCharts();
+  }
+  // Update available color from picker
+  function updateAvailableColor(index, color) {
+    colorsAvailable[index] = color;
+    updateCharts();
+  }
+
+  // Update all charts with optional filtered data
+  function updateCharts(data = warehouses) {
+    // Prepare data
+    const labels = data.map(w => w.name);
+    const occupiedData = data.map(w => w.occupied);
+    const availableData = data.map(w => w.capacity - w.occupied);
+
+    // Map colors arrays for filtered data
+    const indices = data.map(w => warehouses.findIndex(wh => wh.name === w.name));
+    const filteredColorsOccupied = indices.map(i => colorsOccupied[i] || getRandomColor());
+    const filteredColorsAvailable = indices.map(i => colorsAvailable[i] || getRandomColor());
+
+    // Destroy old charts if exist
+    if(pieChart) pieChart.destroy();
+    if(availableChart) availableChart.destroy();
+    if(barChart) barChart.destroy();
+    if(stackedChart) stackedChart.destroy();
+
+    // Pie Chart Occupied
+    pieChart = new Chart(pieCanvas, {
+      type: 'pie',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Occupied',
+          data: occupiedData,
+          backgroundColor: filteredColorsOccupied,
+          borderColor: '#fff',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        plugins: {
+          datalabels: { color: '#fff', formatter: (value) => value.toLocaleString() }
+        },
+        responsive: true,
+        maintainAspectRatio: false
+      },
+      plugins: [ChartDataLabels]
+    });
+
+    // Pie Chart Available
+    availableChart = new Chart(availableCanvas, {
+      type: 'pie',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Available',
+          data: availableData,
+          backgroundColor: filteredColorsAvailable,
+          borderColor: '#fff',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        plugins: {
+          datalabels: { color: '#fff', formatter: (value) => value.toLocaleString() }
+        },
+        responsive: true,
+        maintainAspectRatio: false
+      },
+      plugins: [ChartDataLabels]
+    });
+
+    // Bar Chart (Vertical or Horizontal)
+    const barOrientation = document.querySelector('input[name="barOrientation"]:checked').value;
+    barChart = new Chart(barCanvas, {
+      type: barOrientation === 'x' ? 'bar' : 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Occupied',
+            data: occupiedData,
+            backgroundColor: filteredColorsOccupied
+          },
+          {
+            label: 'Available',
+            data: availableData,
+            backgroundColor: filteredColorsAvailable
+          }
+        ]
+      },
+      options: {
+        indexAxis: barOrientation === 'x' ? 'x' : 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { beginAtZero: true, stacked: false },
+          y: { beginAtZero: true, stacked: false }
+        }
+      }
+    });
+
+    // Stacked Bar Chart (Vertical or Horizontal)
+    const stackedOrientation = document.querySelector('input[name="stackedOrientation"]:checked').value;
+    stackedChart = new Chart(stackedCanvas, {
+      type: stackedOrientation === 'x' ? 'bar' : 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Occupied',
+            data: occupiedData,
+            backgroundColor: filteredColorsOccupied
+          },
+          {
+            label: 'Available',
+            data: availableData,
+            backgroundColor: filteredColorsAvailable
+          }
+        ]
+      },
+      options: {
+        indexAxis: stackedOrientation === 'x' ? 'x' : 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, beginAtZero: true },
+          y: { stacked: true, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  // Update summary with optional filtered data
+  function updateSummary(data = warehouses) {
+    const totalCapacity = data.reduce((a,b) => a + b.capacity, 0);
+    const totalOccupied = data.reduce((a,b) => a + b.occupied, 0);
+    const totalAvailable = totalCapacity - totalOccupied;
+    const usagePercent = totalCapacity ? ((totalOccupied / totalCapacity) * 100).toFixed(2) : 0;
+    document.getElementById('totalCapacity').innerText = totalCapacity.toLocaleString();
+    document.getElementById('totalOccupied').innerText = totalOccupied.toLocaleString();
+    document.getElementById('totalAvailable').innerText = totalAvailable.toLocaleString();
+    document.getElementById('usagePercent').innerText = usagePercent + '%';
+  }
+
+  // Download Excel with current data and embedded charts image
+  function downloadExcel() {
+    const wb = XLSX.utils.book_new();
+
+    // Prepare data
+    const ws_data = [
+      ['Warehouse Name', 'Capacity (SQM)', 'Occupied (SQM)', 'Available (SQM)']
+    ];
+    warehouses.forEach(w => {
+      ws_data.push([w.name, w.capacity, w.occupied, w.capacity - w.occupied]);
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+    XLSX.utils.book_append_sheet(wb, ws, 'Data');
+
+    // Generate Excel file
+    XLSX.writeFile(wb, 'warehouse_data.xlsx');
+  }
+
+  // Download PDF with charts and table
+  async function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'pt', 'a4');
+
+    doc.setFontSize(18);
+    doc.text('Warehouse Data Analysis Report', 40, 40);
+
+    // Add summary table
+    doc.setFontSize(12);
+    doc.text(`Total Capacity: ${document.getElementById('totalCapacity').innerText}`, 40, 70);
+    doc.text(`Total Occupied: ${document.getElementById('totalOccupied').innerText}`, 40, 90);
+    doc.text(`Total Available: ${document.getElementById('totalAvailable').innerText}`, 40, 110);
+    doc.text(`Usage Percentage: ${document.getElementById('usagePercent').innerText}`, 40, 130);
+
+    // Capture chart images
+    const pieImg = pieCanvas.toDataURL('image/png', 1.0);
+    const availableImg = availableCanvas.toDataURL('image/png', 1.0);
+    const barImg = barCanvas.toDataURL('image/png', 1.0);
+    const stackedImg = stackedCanvas.toDataURL('image/png', 1.0);
+
+    // Add charts images to PDF (2 per page)
+    doc.addImage(pieImg, 'PNG', 40, 150, 250, 200);
+    doc.addImage(availableImg, 'PNG', 310, 150, 250, 200);
+
+    doc.addPage();
+    doc.addImage(barImg, 'PNG', 40, 40, 250, 200);
+    doc.addImage(stackedImg, 'PNG', 310, 40, 250, 200);
+
+    // Add table below charts (on new page)
+    doc.addPage();
+    doc.text('Warehouse Data Table:', 40, 40);
+    let yPos = 70;
+    warehouses.forEach(w => {
+      const available = w.capacity - w.occupied;
+      doc.text(`${w.name} - Capacity: ${w.capacity.toLocaleString()}, Occupied: ${w.occupied.toLocaleString()}, Available: ${available.toLocaleString()}`, 40, yPos);
+      yPos += 20;
+    });
+
+    doc.save('warehouse_report.pdf');
+  }
+
+  // Update everything after data changes
+  function updateAfterChange() {
+    assignColors();
+    updateFilterOptions();
+    updateTable();
+    updateCharts();
+    updateSummary();
+  }
+
+  // فلتر بيانات حسب المخزن
+  function updateFilterOptions() {
+    const container = document.getElementById('filterContainer');
+    container.innerHTML = `
+      <select id="warehouseFilter">
+        <option value="all">Show All Warehouses</option>
+        ${warehouses.map(w => `<option value="${w.name}">${w.name}</option>`).join('')}
+      </select>
+      <button id="filterBtn">Filter</button>
+      <button id="clearFilterBtn">Clear Filter</button>
+    `;
+    document.getElementById('filterBtn').onclick = applyFilter;
+    document.getElementById('clearFilterBtn').onclick = clearFilter;
+  }
+
+  // تطبيق الفلتر لعرض مخزن واحد
+  function applyFilter() {
+    const select = document.getElementById('warehouseFilter');
+    const selected = select.value;
+    if(selected === 'all') {
+      updateTable();
+      updateCharts();
+      updateSummary();
+      return;
+    }
+    const filtered = warehouses.filter(w => w.name === selected);
+    updateTable(filtered);
+    updateCharts(filtered);
+    updateSummary(filtered);
+  }
+
+  // إزالة الفلتر
+  function clearFilter() {
+    document.getElementById('warehouseFilter').value = 'all';
+    updateTable();
+    updateCharts();
+    updateSummary();
+  }
+
+  // عند تحميل الصفحة
+ window.onload = function() {
+  warehouses = [];
+  colorsOccupied = [];
+  colorsAvailable = [];
+  updateFilterOptions();
+  updateTable();
+  updateCharts();
+  renderColorPickers();
+  updateSummary();
+};
+</script>
+</body>
+</html>
